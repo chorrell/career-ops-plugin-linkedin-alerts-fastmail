@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.4.1...v0.4.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* import the entry by a literal path in the smoke test ([#16](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/issues/16)) ([fd42627](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/commit/fd4262748d910368be65596ff5fbe9362d81ab9b))
+
 ## [0.4.1](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.4.0...v0.4.1) (2026-11-25)
 
 

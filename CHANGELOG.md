@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.5.0...v0.5.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* allow Fastmail's regional JMAP API hosts ([#20](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/issues/20)) ([a70973a](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/commit/a70973ac1879ed5476b91571826086849b6517ba))
+
 ## [0.5.0](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.4.2...v0.5.0) (2026-12-02)
 
 

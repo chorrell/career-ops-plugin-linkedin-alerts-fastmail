@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.4.2...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* find jobs by their links when the alert layout changes ([#18](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/issues/18)) ([77db363](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/commit/77db3637d2ecfeb7655bdde8ec3233bf95b4da9a))
+
 ## [0.4.2](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.4.1...v0.4.2) (2026-12-02)
 
 

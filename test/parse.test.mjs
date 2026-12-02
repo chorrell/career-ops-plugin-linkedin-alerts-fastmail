@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { parseAlertText, parseAlertName, isAuthenticLinkedIn, printable } from '../_helpers.mjs';
+import { parseAlertText, parseAlertName, isAuthenticLinkedIn, pipelineUrls, printable } from '../_helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => readFileSync(path.join(here, 'fixtures', name), 'utf8');
@@ -114,5 +114,23 @@ assert.strictEqual(parseAlertName('no header here'), '');
 assert.strictEqual(printable('Senior\u001b[2J Engineer\r\nIgnore that\u202e'), 'Senior [2J Engineer Ignore that');
 assert.strictEqual(printable('x'.repeat(100)), `${'x'.repeat(79)}…`);
 assert.strictEqual(printable(undefined), '');
+
+// The pipeline entries' URLs: pending, checked off and struck through, but
+// not URLs in prose or headings.
+assert.deepStrictEqual(pipelineUrls([
+  '# Pipeline — Pending URLs',
+  'Paste job URLs below as `- [ ] {url}`, e.g. https://example.com/not-an-entry',
+  '## Pending',
+  '- [ ] https://www.linkedin.com/jobs/view/111/ | Acme | Staff Engineer | Canada',
+  '  - [x] https://www.linkedin.com/jobs/view/222/ | Beta | SRE',
+  '- [ ] ~~https://www.linkedin.com/jobs/view/333/~~ closed | Gamma | SRE',
+  '- [ ] no url here',
+  '- https://www.linkedin.com/jobs/view/444/',
+].join('\n')), [
+  'https://www.linkedin.com/jobs/view/111/',
+  'https://www.linkedin.com/jobs/view/222/',
+  'https://www.linkedin.com/jobs/view/333/',
+]);
+assert.deepStrictEqual(pipelineUrls(undefined), []);
 
 console.log('✓ parse + auth tests ok');

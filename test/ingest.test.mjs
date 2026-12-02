@@ -2,7 +2,7 @@
 // from the redacted alert fixtures, so state, ordering and the skip rules are
 // checked without a Fastmail account.
 import assert from 'node:assert';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -54,7 +54,7 @@ function fakeFastmail(mailbox, { onGet } = {}) {
   return { fetch, calls };
 }
 
-function makeCtx(fetch, { dryRun = false, dataRoot } = {}) {
+function makeCtx(fetch, { dryRun = false, dataRoot, admitJobs } = {}) {
   const logs = [];
   return {
     ctx: {
@@ -69,6 +69,7 @@ function makeCtx(fetch, { dryRun = false, dataRoot } = {}) {
         const m = /^https:\/\/(?:[\w-]+\.)*linkedin\.com\/(?:comm\/)?jobs\/view\/(\d+)/.exec(url);
         return m ? { domain: 'linkedin.com', id: m[1] } : null;
       },
+      ...(admitJobs && { admitJobs }),
     },
     logs,
   };
@@ -166,6 +167,61 @@ try {
       assert.deepStrictEqual(readState().processed_email_ids, ['digest']);
       assert.deepStrictEqual(readState().job_alerts['111'], ['platform engineer in Canada']);
     }
+  }
+
+  // career-ops writes the jobs to the pipeline only after the hook returns, so
+  // an email is marked processed on a later run, once the jobs the engine
+  // would still admit are in the pipeline. A failed write loses nothing.
+  {
+    rmSync(path.join(dataRoot, 'data'), { recursive: true });
+    const pipeline = path.join(dataRoot, 'data', 'pipeline.md');
+    const server = fakeFastmail(mailbox.slice(0, 2));
+    // The engine's check, reduced to dropping what the pipeline already has.
+    const admitJobs = (jobs) => {
+      const text = existsSync(pipeline) ? readFileSync(pipeline, 'utf8') : '';
+      return jobs.filter(job => !text.includes(job.url));
+    };
+    const run = async () => {
+      const { ctx } = makeCtx(server.fetch, { dataRoot, admitJobs });
+      return plugin.ingest(ctx);
+    };
+
+    // The pipeline write fails twice: the jobs come back each time.
+    assert.strictEqual((await run()).length, 12);
+    assert.deepStrictEqual(readState().processed_email_ids, []);
+    const jobs = await run();
+    assert.strictEqual(jobs.length, 12);
+    assert.deepStrictEqual(readState().processed_email_ids, []);
+
+    // Then it succeeds, minus one job: the email that has it stays unread.
+    const rows = jobs.map(j => `- [ ] ${j.url} | ${j.company} | ${j.title}`);
+    writeFileSync(pipeline, `## Pending\n${rows.slice(0, -1).join('\n')}\n`, 'utf8');
+    await run();
+    assert.deepStrictEqual(readState().processed_email_ids, ['digest']);
+
+    // Once every job is in, both are processed and the next run reads nothing.
+    writeFileSync(pipeline, `## Pending\n${rows.join('\n')}\n`, 'utf8');
+    assert.strictEqual((await run()).length, 6);
+    assert.deepStrictEqual(readState().processed_email_ids, ['digest', 'hiring']);
+    assert.deepStrictEqual(await run(), []);
+  }
+
+  // A job the engine drops (known or filtered) is never waited for, and one it
+  // would admit again but the pipeline already lists, checked off or not,
+  // counts as written.
+  {
+    rmSync(path.join(dataRoot, 'data'), { recursive: true });
+    const server = fakeFastmail(mailbox.slice(0, 1));
+    await plugin.ingest(makeCtx(server.fetch, { dataRoot, admitJobs: () => [] }).ctx);
+    assert.deepStrictEqual(readState().processed_email_ids, ['digest']);
+
+    rmSync(path.join(dataRoot, 'data'), { recursive: true });
+    const { ctx } = makeCtx(server.fetch, { dataRoot, dryRun: true });
+    const rows = (await plugin.ingest(ctx)).map(j => `- [x] ${j.url} | ${j.company} | ${j.title}`);
+    mkdirSync(path.join(dataRoot, 'data'));
+    writeFileSync(path.join(dataRoot, 'data', 'pipeline.md'), `## Processed\n${rows.join('\n')}\n`, 'utf8');
+    await plugin.ingest(makeCtx(server.fetch, { dataRoot, admitJobs: (jobs) => jobs }).ctx);
+    assert.deepStrictEqual(readState().processed_email_ids, ['digest']);
   }
 
   // An empty window is a warning: the alerts may be off or the sender changed.

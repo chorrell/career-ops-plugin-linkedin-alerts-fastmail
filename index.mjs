@@ -15,7 +15,7 @@
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync } from 'fs';
 import { dirname, join } from 'path';
-import { isAuthenticLinkedIn, parseAlertName, parseAlertText, printable } from './_helpers.mjs';
+import { isAuthenticLinkedIn, parseAlertName, parseAlertText, pipelineUrls, printable } from './_helpers.mjs';
 
 const SESSION_URL = 'https://api.fastmail.com/jmap/session';
 // The hosts career-ops lets this plugin reach, from the manifest it enforces.
@@ -69,6 +69,24 @@ function saveState(ids, jobAlerts, ctx) {
   } catch (err) {
     console.warn(`linkedin-alerts-fastmail: could not persist processed-id state — ${err.message}`);
   }
+}
+
+// The hook returns its jobs before career-ops writes them to the pipeline, so
+// an email can't be marked processed on the run that returns its jobs: a failed
+// write would lose them. As in the bundled gmail plugin, it is marked on a
+// later run, once every job of it the engine would still admit is in the
+// pipeline. These are the LinkedIn job ids already there. An unreadable
+// pipeline gives none, which keeps the emails unread.
+function queuedJobIds(ctx) {
+  const path = join(ctx.dataRoot, 'data', 'pipeline.md');
+  let text;
+  try { text = readFileSync(path, 'utf-8'); } catch { return new Set(); }
+  const ids = new Set();
+  for (const url of pipelineUrls(text)) {
+    const ref = ctx.aggregatorPostingId(url);
+    if (ref?.domain === 'linkedin.com') ids.add(ref.id);
+  }
+  return ids;
 }
 
 /** POST one JMAP request and return its method responses, failing on any error response. */
@@ -173,9 +191,11 @@ export default {
     let unparsed = 0;
     let linkOnly = 0;
     let rejected = 0;
+    // Emails that yielded jobs, with their job ids, to mark processed below.
+    const parsed = [];
 
-    // Only an email that yielded jobs is marked processed. One that failed the
-    // sender or DMARC check, or parsed to nothing, stays unread, so a fixed
+    // Only an email that yielded jobs can be marked processed. One that failed
+    // the sender or DMARC check, or parsed to nothing, stays unread, so a fixed
     // parser or a changed Authentication-Results shape picks it up next run.
     for (const email of batch.map(id => byId.get(id)).filter(Boolean)) {
       const fromAddr = (email.from?.[0]?.email || '').toLowerCase();
@@ -200,9 +220,11 @@ export default {
       const partial = cards.some(card => card.linkOnly);
       if (partial) linkOnly++;
       const alertName = parseAlertName(text);
+      const jobIds = [];
       for (const card of cards) {
         const ref = ctx.aggregatorPostingId(card.link);
         if (ref?.domain !== 'linkedin.com') continue;
+        jobIds.push(ref.id);
         if (alertName) {
           const alerts = jobAlerts[ref.id] ||= [];
           if (!alerts.includes(alertName)) alerts.push(alertName);
@@ -216,7 +238,25 @@ export default {
           location: card.location,
         });
       }
-      if (!partial) processed.push(email.id);
+      if (!partial) parsed.push({ id: email.id, jobIds });
+    }
+
+    // career-ops passes ctx.admitJobs, its own check of which jobs are new to
+    // the pipeline. An email is marked processed once none of its jobs is both
+    // still new and missing from the pipeline: a job the engine drops as
+    // known or filtered never needs to be waited for. An engine without
+    // admitJobs can't say which jobs it keeps, so there every email that
+    // yielded jobs is marked at once, as before.
+    const pending = new Set();
+    if (typeof ctx.admitJobs === 'function' && parsed.length) {
+      const queued = queuedJobIds(ctx);
+      for (const job of ctx.admitJobs(jobs)) {
+        const ref = ctx.aggregatorPostingId(job.url);
+        if (ref?.domain === 'linkedin.com' && !queued.has(ref.id)) pending.add(ref.id);
+      }
+    }
+    for (const { id, jobIds } of parsed) {
+      if (!jobIds.some(jobId => pending.has(jobId))) processed.push(id);
     }
 
     ctx.log(`linkedin-alerts-fastmail: ${emails} new alert email(s), ${jobs.length} job(s)`);

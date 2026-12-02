@@ -18,6 +18,9 @@ import { dirname, join } from 'path';
 import { isAuthenticLinkedIn, parseAlertName, parseAlertText, printable } from './_helpers.mjs';
 
 const SESSION_URL = 'https://api.fastmail.com/jmap/session';
+// The hosts career-ops lets this plugin reach, from the manifest it enforces.
+const API_HOSTS = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf-8')).allowedHosts;
+const ISSUES_URL = 'https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/issues';
 const MAIL = 'urn:ietf:params:jmap:mail';
 const USING = ['urn:ietf:params:jmap:core', MAIL];
 const DEFAULT_SENDER = 'jobalerts-noreply@linkedin.com';
@@ -104,11 +107,18 @@ export default {
     const auth = { Authorization: `Bearer ${token}` };
 
     // The session names the API endpoint and account; both can change, so they
-    // are never hardcoded. A new API host has to be added to allowedHosts.
+    // are never hardcoded. Fastmail points each account at a regional API host,
+    // and career-ops only lets the plugin reach the manifest's allowedHosts, so
+    // an unknown host is reported by name rather than as a bare egress refusal.
     const session = await (await ctx.fetch(SESSION_URL, { headers: auth, timeoutMs: timeLeft() })).json();
     const apiUrl = session.apiUrl;
     const accountId = session.primaryAccounts?.[MAIL];
     if (!apiUrl || !accountId) throw new Error('linkedin-alerts-fastmail: the JMAP session has no mail account (does the token have the Email scope?)');
+    let api = null;
+    try { api = new URL(apiUrl); } catch { /* reported below */ }
+    if (api?.protocol !== 'https:' || !API_HOSTS.includes(api.hostname)) {
+      throw new Error(`linkedin-alerts-fastmail: Fastmail's JMAP session points at ${JSON.stringify(printable(api?.host || apiUrl))}, which isn't in the plugin's allowedHosts; please report it at ${ISSUES_URL}`);
+    }
 
     const after = new Date(Date.now() - daysBack * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
     ctx.log(`linkedin-alerts-fastmail: alerts from ${sender} since ${after.slice(0, 10)}`);

@@ -97,9 +97,18 @@ data root:
   in Canada") that surfaced it, so alerts can be compared by how their
   jobs scored and how far they got.
 
-If a run logs `yielded no jobs — the email format may have changed`, LinkedIn
-changed its alert layout and `parseAlertText` in `_helpers.mjs` needs updating.
-Those alerts stay unread, so the first run after the fix picks them up.
+When LinkedIn changes its alert layout, `parseAlertText` in `_helpers.mjs`
+needs updating. Until then, jobs are still found by their links:
+
+- `had jobs found only by their link — the email format may have changed`:
+  the jobs reached the pipeline, but their titles come from the lines above
+  each link and may be off, and the company can be blank. Check those rows.
+- `yielded no jobs — the email format may have changed`: not even a job link
+  was found.
+
+Either way those alerts stay unread, so the first run after the fix reads them
+again. Jobs already added are skipped as duplicates, and jobs a guessed title
+kept out of the pipeline get another chance.
 
 Each run reads at most 100 unread alerts, oldest first. A bigger backlog is
 worked through over the next runs.

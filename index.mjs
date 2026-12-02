@@ -161,6 +161,7 @@ export default {
     const jobs = [];
     let emails = 0;
     let unparsed = 0;
+    let linkOnly = 0;
     let rejected = 0;
 
     // Only an email that yielded jobs is marked processed. One that failed the
@@ -181,6 +182,13 @@ export default {
         unparsed++;
         continue;
       }
+      // Jobs found only by their link keep flowing, but their titles are a
+      // best guess, and a wrong one can fail the title filter or blacklist,
+      // which records nothing. So the email stays unread until the parser is
+      // fixed: jobs the engine admitted are dropped as duplicates when it is
+      // read again, and filtered ones get another chance with real titles.
+      const partial = cards.some(card => card.linkOnly);
+      if (partial) linkOnly++;
       const alertName = parseAlertName(text);
       for (const card of cards) {
         const ref = ctx.aggregatorPostingId(card.link);
@@ -198,13 +206,14 @@ export default {
           location: card.location,
         });
       }
-      processed.push(email.id);
+      if (!partial) processed.push(email.id);
     }
 
     ctx.log(`linkedin-alerts-fastmail: ${emails} new alert email(s), ${jobs.length} job(s)`);
     // An alert with no parseable card means LinkedIn changed the layout; say so
     // rather than let the leads vanish quietly.
     if (unparsed) ctx.log(`linkedin-alerts-fastmail: WARNING ${unparsed} alert(s) yielded no jobs — the email format may have changed; they stay unread until days_back passes`);
+    if (linkOnly) ctx.log(`linkedin-alerts-fastmail: WARNING ${linkOnly} alert(s) had jobs found only by their link — the email format may have changed; check those titles and companies in the pipeline; the alerts stay unread until the parser is fixed`);
     if (rejected) ctx.log(`linkedin-alerts-fastmail: WARNING ${rejected} email(s) from ${sender} failed the sender or DMARC check; they stay unread until days_back passes`);
 
     if (!ctx?.dryRun) {

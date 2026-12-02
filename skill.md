@@ -46,6 +46,13 @@ in `data/linkedin-alerts-fastmail-state.json` under the data root:
 `processed_email_ids` (alerts that yielded jobs) and `job_alerts` (LinkedIn job id →
 the saved searches that surfaced it).
 
-If a run logs "yielded no jobs — the email format may have changed", LinkedIn
-changed its alert layout and `_helpers.mjs` → `parseAlertText` needs updating.
-Those alerts stay unread, so the first run after the fix picks them up.
+Either of these log lines means LinkedIn changed its alert layout and
+`_helpers.mjs` → `parseAlertText` needs updating:
+
+- "had jobs found only by their link": the jobs were added, but their titles
+  are a best guess from the lines above each link and the company may be blank.
+  Tell the user which rows to check.
+- "yielded no jobs": no job link was found at all.
+
+Either way those alerts stay unread, so the first run after the fix reads them
+again.

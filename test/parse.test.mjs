@@ -30,9 +30,55 @@ assert.deepStrictEqual(
   [['Staff Platform Engineer', 'Sage Recruiting Inc.', 'Canada'], ['Senior DevSecOps Engineer', 'ComPsych', 'Canada']],
 );
 
-// A card missing its company is dropped, never emitted with a placeholder.
-assert.deepStrictEqual(parseAlertText('Some Title\nTop applicant\nView job: https://www.linkedin.com/comm/jobs/view/1/\n'), []);
+// The known layouts parse fully, with no card found only by its link.
+assert([...digest, ...hiring].every(c => !c.linkOnly));
+
+// A card missing its company isn't parsed as a block; link first, it keeps
+// its title with no company rather than an invented one.
+assert.deepStrictEqual(
+  parseAlertText('Some Title\nTop applicant\nView job: https://www.linkedin.com/comm/jobs/view/1/\n'),
+  [{ title: 'Some Title', company: '', location: '', link: 'https://www.linkedin.com/comm/jobs/view/1/', linkOnly: true }],
+);
 assert.deepStrictEqual(parseAlertText('no cards here'), []);
+
+// A layout with no dashed rules or "View job:" lines: every job-view link
+// becomes a card from the lines above it. Badges and the alert header are
+// skipped, a repeated link yields one card, a link with nothing above it is
+// dropped, and links that aren't job views are ignored.
+const newLayout = parseAlertText([
+  'Your job alert for platform engineer in Canada',
+  '30+ new jobs match your preferences.',
+  '',
+  'Staff Engineer',
+  'Acme',
+  'Toronto, ON',
+  'Top applicant',
+  'https://www.linkedin.com/comm/jobs/view/111/?trackingId=REDACTED',
+  'https://www.linkedin.com/comm/jobs/view/111/?trackingId=REDACTED',
+  '',
+  'Site Reliability Engineer at Beta Corp',
+  'https://www.linkedin.com/jobs/view/site-reliability-engineer-at-beta-corp-4222222222',
+  '',
+  'https://www.linkedin.com/comm/jobs/view/333/',
+  '',
+  'See all jobs on LinkedIn: https://www.linkedin.com/comm/jobs/search-results/?trackingId=REDACTED',
+].join('\n'));
+assert.deepStrictEqual(newLayout.map(c => [c.title, c.company, c.location, c.linkOnly]), [
+  ['Staff Engineer', 'Acme', 'Toronto, ON', true],
+  ['Site Reliability Engineer at Beta Corp', '', '', true],
+]);
+assert.strictEqual(newLayout[1].link, 'https://www.linkedin.com/jobs/view/site-reliability-engineer-at-beta-corp-4222222222');
+
+// A partly changed alert: the blocks that still parse do so as before, and
+// only the card the blocks missed is found by its link.
+const mixed = parseAlertText([
+  'Staff Engineer', 'Acme', 'Canada', 'View job: https://www.linkedin.com/comm/jobs/view/111/', '-'.repeat(40),
+  'Platform Engineer', 'https://www.linkedin.com/comm/jobs/view/222/', '-'.repeat(40),
+].join('\n'));
+assert.deepStrictEqual(mixed.map(c => [c.title, c.company, Boolean(c.linkOnly)]), [
+  ['Staff Engineer', 'Acme', false],
+  ['Platform Engineer', '', true],
+]);
 
 // DMARC gate: Fastmail's real verdict passes.
 const real = JSON.parse(fixture('auth-results.json'));

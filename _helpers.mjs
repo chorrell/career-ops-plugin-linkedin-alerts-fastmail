@@ -99,17 +99,72 @@ export function parseAlertName(text) {
   return m ? m[1] : '';
 }
 
+// A LinkedIn job-view link, with or without the /comm/ tracking prefix or a
+// title slug before the id. Group 1 is the job id.
+const JOB_VIEW_LINK = /https:\/\/(?:[a-z0-9-]+\.)?linkedin\.com\/(?:comm\/)?jobs\/view\/(?:[^\s/?#]*-)?(\d+)[^\s]*/gi;
+const RULE = /^\s*-{20,}\s*$/;
+const MAX_LINES_ABOVE = 4;
+
+/** The LinkedIn job id in a job-view link, or '' when it isn't one. */
+function jobViewId(link) {
+  const m = new RegExp(JOB_VIEW_LINK.source, 'i').exec(link);
+  return m ? m[1] : '';
+}
+
+/**
+ * Link-only cards: every job-view link in `text` whose id is not in `known`,
+ * titled from the non-badge lines just above it (title, company, location, as
+ * far as they go). A link with no usable line above it is skipped, since
+ * career-ops drops a job without a title.
+ * @param {string} text
+ * @param {Set<string>} known
+ */
+function linkOnlyCards(text, known) {
+  const cards = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    for (const m of lines[i].matchAll(JOB_VIEW_LINK)) {
+      const id = m[1];
+      if (known.has(id)) continue;
+      known.add(id);
+      const above = [];
+      for (let j = i - 1; j >= 0 && above.length < MAX_LINES_ABOVE; j--) {
+        const line = lines[j].trim();
+        if (!line) {
+          if (above.length) break;
+          continue;
+        }
+        if (RULE.test(line) || /https?:\/\//i.test(line)) break;
+        if (HEADER.some(re => re.test(line)) || BADGE.test(line)) continue;
+        above.unshift(line);
+      }
+      const [title, company = '', location = ''] = above;
+      if (!title) continue;
+      cards.push({ title, company, location, link: m[0], linkOnly: true });
+    }
+  }
+  return cards;
+}
+
 /**
  * Parse the plain-text part of a LinkedIn job-alert email into job cards.
  * Each card is a block between dashed rules: title, company, location, then
  * badge lines and a `View job: <url>` line. A block that does not carry at
- * least a title and a company is skipped, never emitted with a placeholder.
+ * least a title and a company is not parsed as a card.
+ *
+ * Then, link first: any job-view link the blocks did not yield becomes a card
+ * of its own, titled from the lines above it and marked `linkOnly: true`, so a
+ * changed layout costs accurate titles rather than the jobs. A `linkOnly` card
+ * means the layout no longer matches and this parser needs updating.
  * @param {string} text
- * @returns {{ title: string, company: string, location: string, link: string }[]}
+ * @returns {{ title: string, company: string, location: string, link: string, linkOnly?: true }[]}
  */
 export function parseAlertText(text) {
+  const body = String(text || '');
+  /** @type {{ title: string, company: string, location: string, link: string, linkOnly?: true }[]} */
   const cards = [];
-  for (const block of String(text || '').split(/^\s*-{20,}\s*$/m)) {
+  const known = new Set();
+  for (const block of body.split(new RegExp(RULE.source, 'm'))) {
     const m = block.match(/View job:\s*(https:\/\/\S+)/);
     if (!m) continue;
     const lines = block.slice(0, m.index).split('\n')
@@ -118,6 +173,9 @@ export function parseAlertText(text) {
     const [title, company, location = ''] = lines;
     if (!title || !company || BADGE.test(title) || BADGE.test(company)) continue;
     cards.push({ title, company, location: BADGE.test(location) ? '' : location, link: m[1] });
+    const id = jobViewId(m[1]);
+    if (id) known.add(id);
   }
+  cards.push(...linkOnlyCards(body, known));
   return cards;
 }

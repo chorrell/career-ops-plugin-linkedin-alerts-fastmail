@@ -145,6 +145,29 @@ try {
     assert(!logs.some(l => /WARNING/.test(l)));
   }
 
+  // An alert in a changed layout still yields its jobs by their links, with a
+  // warning. It stays unread, so a guessed title that the engine filtered out
+  // gets another chance once the parser is fixed.
+  {
+    rmSync(path.join(dataRoot, 'data'), { recursive: true });
+    const changed = 'Your job alert for platform engineer in Canada\n\nStaff Engineer\nAcme\nhttps://www.linkedin.com/comm/jobs/view/111/?trackingId=REDACTED\n';
+    const server = fakeFastmail([
+      email('digest', fixture('alert-digest.txt'), { receivedAt: '2026-11-01T00:00:00Z' }),
+      email('changed', changed, { receivedAt: '2026-11-01T01:00:00Z' }),
+    ]);
+    const expected = { title: 'Staff Engineer', url: 'https://www.linkedin.com/jobs/view/111/', company: 'Acme', location: '' };
+    for (let run = 0; run < 2; run++) {
+      const { ctx, logs } = makeCtx(server.fetch, { dataRoot });
+      const jobs = await plugin.ingest(ctx);
+      assert.deepStrictEqual(jobs.at(-1), expected);
+      assert.strictEqual(jobs.length, run === 0 ? 7 : 1);
+      assert(logs.some(l => /WARNING 1 alert\(s\) had jobs found only by their link .* stay unread until the parser is fixed/.test(l)));
+      assert(!logs.some(l => /yielded no jobs/.test(l)));
+      assert.deepStrictEqual(readState().processed_email_ids, ['digest']);
+      assert.deepStrictEqual(readState().job_alerts['111'], ['platform engineer in Canada']);
+    }
+  }
+
   // An empty window is a warning: the alerts may be off or the sender changed.
   {
     const { ctx, logs } = makeCtx(fakeFastmail([]).fetch, { dataRoot });

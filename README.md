@@ -129,17 +129,18 @@ career-ops pins a plugin's files when you trust it: every file except `.git`
 and `node_modules`, docs and tests included. A change without a version bump is
 blocked as possible tampering, and `main` changes between releases. So to run
 the plugin from source, link career-ops to a worktree at the latest release
-tag, kept outside your working checkout:
+tag, kept outside your working checkout. Replace `vX.Y.Z` with the latest
+[release](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/releases):
 
 ```sh
 git -C career-ops-plugin-linkedin-alerts-fastmail worktree add \
-  ../linkedin-alerts-fastmail-release v0.4.0
+  ../linkedin-alerts-fastmail-release vX.Y.Z
 ln -sfn "$PWD/linkedin-alerts-fastmail-release" \
   /path/to/career-ops/plugins.local/linkedin-alerts-fastmail
 ```
 
 To upgrade, check out the next tag there
-(`git -C linkedin-alerts-fastmail-release checkout v0.4.1`). The version goes
+(`git -C linkedin-alerts-fastmail-release checkout vX.Y.Z`). The version goes
 up with it, so career-ops re-pins quietly. To try unreleased changes, run
 `node plugins.mjs trust linkedin-alerts-fastmail` after switching.
 

@@ -11,7 +11,7 @@ for the plugin contract.
 ```text
 ├── manifest.json        # id, hooks, requiredEnv, allowedHosts, jobPostings, humanInTheLoop
 ├── index.mjs            # ingest hook: JMAP session → Email/query + Email/get → cards → Job[]
-├── _helpers.mjs         # pure helpers: authResultsClauses, isAuthenticLinkedIn, printable, parseAlertName, parseAlertText, pipelineUrls
+├── _helpers.mjs         # pure helpers: authResultsClauses, isAuthenticLinkedIn, printable, parseAlertName, parseAlertText
 ├── skill.md             # how-to the career-ops agent loads with `plugins.mjs skill`
 ├── docs/
 │   ├── linkedin-alerts.md  # setting up LinkedIn alerts that give useful leads
@@ -51,13 +51,14 @@ for the plugin contract.
   names an `apiUrl` host that isn't listed, so users can report it.
 - **Read-only, never submits.** The plugin reads the user's own mail and
   returns leads. It never fetches linkedin.com, writes nothing outside its own
-  state file under `ctx.dataRoot`, and keeps `humanInTheLoop: true`. It reads
-  `data/pipeline.md` only to tell which alerts' jobs have been written.
+  state file under `ctx.dataRoot`, and keeps `humanInTheLoop: true`.
 - **Mark an alert processed only once its jobs are in the pipeline.**
   career-ops writes the jobs after `ingest` returns, so recording an email on
   the run that returns its jobs would lose them if the write failed. An email
-  is recorded once none of its jobs is both admitted by `ctx.admitJobs` and
-  missing from `data/pipeline.md`, as in career-ops' bundled gmail plugin.
+  is recorded once `ctx.admitJobs`, career-ops' own check against the
+  pipeline, tracker and scan history it writes to, admits none of its jobs.
+  Don't read `data/pipeline.md` for this: `CAREER_OPS_PIPELINE` can move the
+  pipeline, and a stale default file would mark jobs written that weren't.
 - **Keep the DMARC gate.** `isAuthenticLinkedIn` trusts only Fastmail's own
   `Authentication-Results` clauses. Don't loosen it, and add a test for every
   new header shape.

@@ -15,7 +15,7 @@
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync } from 'fs';
 import { dirname, join } from 'path';
-import { isAuthenticLinkedIn, parseAlertName, parseAlertText, pipelineUrls, printable } from './_helpers.mjs';
+import { isAuthenticLinkedIn, parseAlertName, parseAlertText, printable } from './_helpers.mjs';
 
 const SESSION_URL = 'https://api.fastmail.com/jmap/session';
 // The hosts career-ops lets this plugin reach, from the manifest it enforces.
@@ -69,24 +69,6 @@ function saveState(ids, jobAlerts, ctx) {
   } catch (err) {
     console.warn(`linkedin-alerts-fastmail: could not persist processed-id state — ${err.message}`);
   }
-}
-
-// The hook returns its jobs before career-ops writes them to the pipeline, so
-// an email can't be marked processed on the run that returns its jobs: a failed
-// write would lose them. As in the bundled gmail plugin, it is marked on a
-// later run, once every job of it the engine would still admit is in the
-// pipeline. These are the LinkedIn job ids already there. An unreadable
-// pipeline gives none, which keeps the emails unread.
-function queuedJobIds(ctx) {
-  const path = join(ctx.dataRoot, 'data', 'pipeline.md');
-  let text;
-  try { text = readFileSync(path, 'utf-8'); } catch { return new Set(); }
-  const ids = new Set();
-  for (const url of pipelineUrls(text)) {
-    const ref = ctx.aggregatorPostingId(url);
-    if (ref?.domain === 'linkedin.com') ids.add(ref.id);
-  }
-  return ids;
 }
 
 /** POST one JMAP request and return its method responses, failing on any error response. */
@@ -241,18 +223,20 @@ export default {
       if (!partial) parsed.push({ id: email.id, jobIds });
     }
 
-    // career-ops passes ctx.admitJobs, its own check of which jobs are new to
-    // the pipeline. An email is marked processed once none of its jobs is both
-    // still new and missing from the pipeline: a job the engine drops as
-    // known or filtered never needs to be waited for. An engine without
-    // admitJobs can't say which jobs it keeps, so there every email that
-    // yielded jobs is marked at once, as before.
+    // The hook returns its jobs before career-ops writes them to the pipeline,
+    // so an email can't be marked processed on the run that returns them: a
+    // failed write would lose them. career-ops passes ctx.admitJobs, its own
+    // check of which jobs are new, made against the pipeline, tracker and scan
+    // history it writes to. An email is marked processed once it keeps none
+    // of the email's jobs: after a successful write that is the next run, and
+    // a job it drops as known or filtered never holds an email back. An
+    // engine without admitJobs can't say which jobs it keeps, so there every
+    // email that yielded jobs is marked at once, as before.
     const pending = new Set();
     if (typeof ctx.admitJobs === 'function' && parsed.length) {
-      const queued = queuedJobIds(ctx);
       for (const job of ctx.admitJobs(jobs)) {
         const ref = ctx.aggregatorPostingId(job.url);
-        if (ref?.domain === 'linkedin.com' && !queued.has(ref.id)) pending.add(ref.id);
+        if (ref?.domain === 'linkedin.com') pending.add(ref.id);
       }
     }
     for (const { id, jobIds } of parsed) {

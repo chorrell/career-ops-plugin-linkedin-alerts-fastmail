@@ -91,9 +91,9 @@ data root:
 
 - `processed_email_ids`: alert emails whose jobs are in the pipeline, so each
   is ingested once. career-ops writes the jobs only after the plugin returns
-  them, so an email is recorded on a later run, once every job career-ops would
-  still add is listed in `data/pipeline.md`. If the write fails, the next run
-  returns those jobs again. The run after an email's jobs are added returns
+  them, so an email is recorded on a later run, once career-ops no longer
+  counts any of its jobs as new. If the write fails, the next run returns
+  those jobs again. The run after an email's jobs are added returns
   them once more, and career-ops skips them as known. An email that fails the
   sender or DMARC check, or parses to no jobs, isn't recorded, so later runs
   keep trying it until it falls out of `days_back`.

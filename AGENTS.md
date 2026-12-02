@@ -42,10 +42,13 @@ for the plugin contract.
 
 - **No dependencies.** Plain ESM, Node built-ins only, no build step and no
   `package.json`. Network calls go through `ctx.fetch`, which career-ops limits
-  to `manifest.json` → `allowedHosts`; a new Fastmail API host has to be added
-  there. `stl.api.fastmail.com` is listed because the JMAP session's `apiUrl`
-  points there (seen November 2026), although Fastmail's docs only name
-  `api.fastmail.com`. Don't remove it.
+  to `manifest.json` → `allowedHosts` by exact hostname (no wildcards); a new
+  Fastmail API host has to be added there. Fastmail's docs only name
+  `api.fastmail.com`, but the JMAP session's `apiUrl` points each account at a
+  regional host: `stl.api.fastmail.com` was seen in November 2026. `phl`,
+  `ams`, `eu` and `us` under `api.fastmail.com` resolve in DNS (December 2026)
+  and are listed so other accounts work; don't remove any of them. `index.mjs`
+  names an `apiUrl` host that isn't listed, so users can report it.
 - **Read-only, never submits.** The plugin reads the user's own mail and
   returns leads. It never fetches linkedin.com, writes nothing outside its own
   state file under `ctx.dataRoot`, and keeps `humanInTheLoop: true`.

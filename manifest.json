@@ -13,7 +13,11 @@
   ],
   "allowedHosts": [
     "api.fastmail.com",
-    "stl.api.fastmail.com"
+    "ams.api.fastmail.com",
+    "eu.api.fastmail.com",
+    "phl.api.fastmail.com",
+    "stl.api.fastmail.com",
+    "us.api.fastmail.com"
   ],
   "skill": "skill.md",
   "humanInTheLoop": true,

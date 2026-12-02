@@ -217,6 +217,34 @@ try {
     await assert.rejects(plugin.ingest(ctx), /JMAP invalidArguments — bad filter/);
   }
 
+  // The session's apiUrl must be one of the manifest's hosts, over https. Each
+  // regional host is accepted; an unknown one is named in the error, before
+  // any JMAP call is attempted.
+  {
+    const manifest = JSON.parse(readFileSync(path.join(here, '..', 'manifest.json'), 'utf8'));
+    const sessionFor = (apiUrl) => {
+      const calls = [];
+      const fetch = async (url, opts) => {
+        calls.push(url);
+        if (url.endsWith('/session')) return { json: async () => ({ apiUrl, primaryAccounts: { 'urn:ietf:params:jmap:mail': 'u1' } }) };
+        return fakeFastmail([]).fetch(API_URL, opts);
+      };
+      return { fetch, calls };
+    };
+    for (const host of manifest.allowedHosts) {
+      const { fetch } = sessionFor(`https://${host}/jmap/api/`);
+      const { ctx, logs } = makeCtx(fetch, { dataRoot });
+      assert.deepStrictEqual(await plugin.ingest(ctx), [], host);
+      assert(logs.some(l => /WARNING no alert emails/.test(l)), host);
+    }
+    for (const apiUrl of ['https://lon.api.fastmail.com/jmap/api/', 'http://api.fastmail.com/jmap/api/', 'not a url']) {
+      const { fetch, calls } = sessionFor(apiUrl);
+      await assert.rejects(plugin.ingest(makeCtx(fetch, { dataRoot }).ctx), /isn't in the plugin's allowedHosts; please report it/, apiUrl);
+      assert.strictEqual(calls.length, 1, apiUrl);
+    }
+    await assert.rejects(plugin.ingest(makeCtx(sessionFor('https://lon.api.fastmail.com/jmap/api/').fetch, { dataRoot }).ctx), /points at "lon\.api\.fastmail\.com"/);
+  }
+
   // A missing token fails before any request.
   {
     const { fetch, calls } = fakeFastmail(mailbox);

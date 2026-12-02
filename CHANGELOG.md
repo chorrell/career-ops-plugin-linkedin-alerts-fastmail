@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.5.1...v0.5.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* mark an alert processed only once its jobs are in the pipeline ([#22](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/issues/22)) ([958553a](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/commit/958553a27c5df7a57015b4abac794d9b9b7099b3))
+
 ## [0.5.1](https://github.com/chorrell/career-ops-plugin-linkedin-alerts-fastmail/compare/v0.5.0...v0.5.1) (2026-12-02)
 
 

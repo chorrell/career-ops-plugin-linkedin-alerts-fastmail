@@ -89,10 +89,14 @@ node plugins.mjs run linkedin-alerts-fastmail             # add the leads to the
 State lives in `data/linkedin-alerts-fastmail-state.json` under the career-ops
 data root:
 
-- `processed_email_ids`: alert emails that yielded jobs, so each is ingested
-  once. An email that fails the sender or DMARC check, or parses to no jobs,
-  isn't recorded, so later runs keep trying it until it falls out of
-  `days_back`.
+- `processed_email_ids`: alert emails whose jobs are in the pipeline, so each
+  is ingested once. career-ops writes the jobs only after the plugin returns
+  them, so an email is recorded on a later run, once every job career-ops would
+  still add is listed in `data/pipeline.md`. If the write fails, the next run
+  returns those jobs again. The run after an email's jobs are added returns
+  them once more, and career-ops skips them as known. An email that fails the
+  sender or DMARC check, or parses to no jobs, isn't recorded, so later runs
+  keep trying it until it falls out of `days_back`.
 - `job_alerts`: LinkedIn job id → the saved searches ("platform engineer
   in Canada") that surfaced it, so alerts can be compared by how their
   jobs scored and how far they got.
@@ -111,7 +115,8 @@ again. Jobs already added are skipped as duplicates, and jobs a guessed title
 kept out of the pipeline get another chance.
 
 Each run reads at most 100 unread alerts, oldest first. A bigger backlog is
-worked through over the next runs.
+worked through over the next runs. An alert is marked read on the run after its
+jobs are added, so working through a backlog takes about twice as many runs.
 
 ## Development
 

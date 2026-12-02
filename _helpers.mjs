@@ -179,3 +179,20 @@ export function parseAlertText(text) {
   cards.push(...linkOnlyCards(body, known));
   return cards;
 }
+
+/**
+ * The URLs of the entries in a career-ops pipeline.md, pending (`- [ ]`) and
+ * checked off (`- [x]`) alike. A struck-through entry (`- [ ] ~~url~~ …`)
+ * still names its posting, so its URL counts too.
+ */
+export function pipelineUrls(text) {
+  const urls = [];
+  for (const line of String(text ?? '').split('\n')) {
+    const entry = /^\s*- \[[ xX]\]\s+(.+)$/.exec(line);
+    if (!entry) continue;
+    const body = entry[1].startsWith('~~') ? entry[1].slice(2).split('~~')[0] : entry[1];
+    const url = /https?:\/\/[^\s|]+/.exec(body)?.[0];
+    if (url) urls.push(url);
+  }
+  return urls;
+}

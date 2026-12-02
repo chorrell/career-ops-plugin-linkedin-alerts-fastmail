@@ -206,22 +206,30 @@ try {
     assert.deepStrictEqual(await run(), []);
   }
 
-  // A job the engine drops (known or filtered) is never waited for, and one it
-  // would admit again but the pipeline already lists, checked off or not,
-  // counts as written.
+  // A job the engine drops (known or filtered) is never waited for.
   {
     rmSync(path.join(dataRoot, 'data'), { recursive: true });
     const server = fakeFastmail(mailbox.slice(0, 1));
     await plugin.ingest(makeCtx(server.fetch, { dataRoot, admitJobs: () => [] }).ctx);
     assert.deepStrictEqual(readState().processed_email_ids, ['digest']);
+  }
 
+  // Only the engine's check counts, not data/pipeline.md: with the pipeline
+  // kept elsewhere (CAREER_OPS_PIPELINE), a stale default file listing the
+  // jobs doesn't mark the email processed while the engine still admits them,
+  // so a failed write there loses nothing.
+  {
     rmSync(path.join(dataRoot, 'data'), { recursive: true });
+    const server = fakeFastmail(mailbox.slice(0, 1));
     const { ctx } = makeCtx(server.fetch, { dataRoot, dryRun: true });
-    const rows = (await plugin.ingest(ctx)).map(j => `- [x] ${j.url} | ${j.company} | ${j.title}`);
+    const rows = (await plugin.ingest(ctx)).map(j => `- [ ] ${j.url} | ${j.company} | ${j.title}`);
     mkdirSync(path.join(dataRoot, 'data'));
-    writeFileSync(path.join(dataRoot, 'data', 'pipeline.md'), `## Processed\n${rows.join('\n')}\n`, 'utf8');
-    await plugin.ingest(makeCtx(server.fetch, { dataRoot, admitJobs: (jobs) => jobs }).ctx);
-    assert.deepStrictEqual(readState().processed_email_ids, ['digest']);
+    writeFileSync(path.join(dataRoot, 'data', 'pipeline.md'), `## Pending\n${rows.join('\n')}\n`, 'utf8');
+    for (let run = 0; run < 2; run++) {
+      const jobs = await plugin.ingest(makeCtx(server.fetch, { dataRoot, admitJobs: (all) => all }).ctx);
+      assert.strictEqual(jobs.length, 6);
+      assert.deepStrictEqual(readState().processed_email_ids, []);
+    }
   }
 
   // An empty window is a warning: the alerts may be off or the sender changed.

@@ -43,8 +43,8 @@ address, because the DMARC check only accepts mail from `linkedin.com`.
 evaluating one, confirm the role on the employer's own careers page (the
 career-ops rule "Aggregator Listings -- Confirm at the Employer"). State is kept
 in `data/linkedin-alerts-fastmail-state.json` under the data root:
-`processed_email_ids` (alerts whose jobs are already in `data/pipeline.md`, recorded on
-the run after they were added) and `job_alerts` (LinkedIn job id →
+`processed_email_ids` (alerts none of whose jobs career-ops still counts as new,
+recorded on the run after they were added) and `job_alerts` (LinkedIn job id →
 the saved searches that surfaced it).
 
 Either of these log lines means LinkedIn changed its alert layout and

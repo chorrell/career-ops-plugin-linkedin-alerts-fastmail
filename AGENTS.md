@@ -6,38 +6,6 @@ over JMAP and returns their job cards as pipeline leads. See
 [plugin docs](https://github.com/career-ops-hq/career-ops/blob/main/docs/PLUGINS.md)
 for the plugin contract.
 
-## Structure
-
-```text
-├── manifest.json        # id, hooks, requiredEnv, allowedHosts, jobPostings, humanInTheLoop
-├── index.mjs            # ingest hook: JMAP session → Email/query + Email/get → cards → Job[]
-├── _helpers.mjs         # pure helpers: authResultsClauses, isAuthenticLinkedIn, printable, parseAlertName, parseAlertText
-├── skill.md             # how-to the career-ops agent loads with `plugins.mjs skill`
-├── docs/
-│   ├── linkedin-alerts.md  # setting up LinkedIn alerts that give useful leads
-│   └── scan.md             # running the plugin with every career-ops scan
-├── test/
-│   ├── parse.test.mjs   # offline tests against redacted real alerts
-│   ├── ingest.test.mjs  # the ingest hook against a fake ctx and JMAP server
-│   ├── smoke.mjs        # entry imports and exports the manifest's hooks
-│   └── fixtures/        # alert text and Authentication-Results headers
-├── CHANGELOG.md         # version history, written by release-please
-├── release-please-config.json  # simple release type; bumps manifest.json's version
-├── .release-please-manifest.json  # the current released version
-├── .markdownlint-cli2.yaml  # markdownlint ignores CHANGELOG.md
-├── .pre-commit-config.yaml  # gitleaks, markdownlint, pre-commit-hooks, zizmor, plugin-tests
-└── .github/
-    ├── dependabot.yml   # Actions and pre-commit hooks, one monthly PR
-    ├── zizmor.yml       # lets chorrell/* reusable workflows be pinned by tag
-    └── workflows/
-        ├── test.yml                  # the tests, on PRs and pushes to main
-        ├── release.yml               # release-please on pushes to main (GitHub App token)
-        ├── pre-commit.yml            # every pre-commit hook, on PRs
-        ├── markdownlint.yml          # on PRs to main
-        ├── zizmor.yml                # on PRs and pushes to main
-        └── dependabot-automerge.yml  # merges Dependabot's minor and patch PRs
-```
-
 ## Rules
 
 - **No dependencies.** Plain ESM, Node built-ins only, no build step and no
